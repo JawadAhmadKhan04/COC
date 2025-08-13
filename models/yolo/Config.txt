@@ -1,0 +1,5 @@
+Epochs 40
+Patience 5
+Batch 8
+Image Size 1024
+Yolov8s
