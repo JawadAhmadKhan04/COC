@@ -10,9 +10,13 @@ import json
 import sys
 from collections import defaultdict
 
+# Add the apis directory to the path
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'apis'))
+from google_sheets import GoogleSheets
+
 # Add the parent directory to sys.path to import core modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
+google_sheets = GoogleSheets()
 
 def calculate_coordinates(ref_x, ref_y, obj_x, obj_y):
     """Calculate relative x,y coordinates from reference to object (normalized)."""
@@ -83,6 +87,16 @@ def process_all_labels(labels_dir):
                 rel_coords = calculate_coordinates(ref_x, ref_y, obj['x'], obj['y'])
                 coordinates[f"id_{obj['id']}"].append(rel_coords)
         
+        # Get YouTube link for this file
+        youtube_link = None
+        try:
+            youtube_link = google_sheets.get_youtube_link(filename)
+            if not youtube_link:
+                print(f"No YouTube link found for {filename}")
+                youtube_link = "-"
+        except Exception as e:
+            print(f"Error getting YouTube link for {filename}: {e}")
+        
         # Store in analysis structure
         coordinate_analysis[filename] = {
             "coordinates": dict(coordinates),
@@ -91,7 +105,8 @@ def process_all_labels(labels_dir):
                 "x": ref_x,
                 "y": ref_y
             },
-            "total_objects": len(objects)
+            "total_objects": len(objects),
+            "youtube_link": youtube_link
         }
     
     return coordinate_analysis
@@ -101,8 +116,14 @@ def main():
     """Main function for processing labels."""
     print("=== Processing Label Files ===")
     
-    labels_dir = "data/train/labels"
-    output_file = "data/analysis/coordinate_analysis.json"
+    # Get the project root directory (parent of scripts directory)
+    project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    labels_dir = os.path.join(project_root, "data", "train", "labels")
+    output_file = os.path.join(project_root, "data", "analysis", "coordinate_analysis.json")
+    
+    print(f"Project root: {project_root}")
+    print(f"Labels directory: {labels_dir}")
+    print(f"Output file: {output_file}")
     
     # Process all label files
     coordinate_analysis = process_all_labels(labels_dir)

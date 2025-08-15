@@ -15,3 +15,6 @@ extras/
 # Dataset
 data/train/
 
+# env
+apis/.env
+

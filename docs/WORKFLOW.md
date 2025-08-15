@@ -31,16 +31,19 @@ This document describes the complete workflow for the COC (Clash of Clans) detec
   - Generate annotated output image
   - Save detection results to JSON
 
-#### Step 2.4: Similarity Matching
-- Uses `CoordinateProcessor.find_closest_match()` to:
+#### Step 2.4: Top-K Similarity Matching
+- Uses `CoordinateProcessor.find_closest_match(coords, k=K)` to:
   - Convert coordinates to point lists
   - Apply Hungarian algorithm for optimal matching
   - Compute Procrustes similarity analysis
-  - Find the closest matching training example
+  - Find the top K closest matching training examples
+  - Return sorted list of matches with YouTube links
 
 #### Step 2.5: Result Generation
-- Copies closest matching image and label files to `data/output/`
+- Copies top K matching image and label files to `data/output/`
+- Files are named `match_1_*`, `match_2_*`, etc. (ranked by similarity)
 - Saves analysis results and annotated images
+- Displays YouTube tutorial links for all matched base layouts
 
 ## Function Call Chain
 
@@ -48,16 +51,23 @@ This document describes the complete workflow for the COC (Clash of Clans) detec
 scripts/main.py::main()
 ├── core.detection.YOLODetector.__init__()
 ├── core.analysis.CoordinateProcessor.__init__()
+├── apis.google_sheets.GoogleSheets.__init__()
 ├── YOLODetector.detect_from_array()
 ├── core.detection.get_bounded_boxes()
-├── CoordinateProcessor.find_closest_match()
+├── CoordinateProcessor.find_closest_match(coords, k=K) [returns top K matches]
 │   ├── core.analysis.dict_to_point_list()
 │   ├── core.analysis.match_defenses()
 │   └── core.analysis.compute_procrustes_similarity()
-└── CoordinateProcessor.copy_closest_match_image()
+└── CoordinateProcessor.copy_closest_match_images(matches)
 ```
 
 ## File Structure and Responsibilities
+
+### API Modules
+
+#### `apis/`
+- **`google_sheets.py`**: Google Sheets API integration and YouTube link retrieval
+- **`sheet_mapper.py`**: YouTuber name to Google Sheets tab mapping configuration
 
 ### Core Modules
 
@@ -94,6 +104,12 @@ scripts/main.py::main()
 2. **`match_defenses()`**: Hungarian algorithm for optimal point matching
 3. **`compute_procrustes_similarity()`**: Procrustes analysis for shape similarity
 
+### API Integration Phase
+1. **`GoogleSheets.get_youtube_link()`**: Main API interface for YouTube link retrieval
+2. **`GoogleSheets.process_file_name()`**: Parses filenames to extract YouTuber names and base IDs
+3. **`GoogleSheets.get_range()`**: Maps YouTuber names to Google Sheets tab names
+4. **`GoogleSheets.youtuber_helper()`**: Searches sheet data for matching base IDs
+
 ### Workflow Orchestration
 1. **`CoordinateProcessor.find_closest_match()`**: Manages the matching process
 2. **`CoordinateProcessor.copy_closest_match_image()`**: Handles result copying
@@ -102,8 +118,38 @@ scripts/main.py::main()
 
 ```
 Input Image → YOLO Detection → Coordinate Extraction → 
-Similarity Analysis → Closest Match → Result Generation
+Similarity Analysis → Closest Match → YouTube Link Retrieval → Result Generation
 ```
+
+## Google Sheets Integration Details
+
+### Filename Format
+Training data filenames follow the pattern: `{YOUTUBER}-{SEASON}-{EPISODE}_{HASH}.{EXT}`
+
+**Examples:**
+- `C-SILU-12-11_adasdas.png` → YouTuber: "C-SILU", Base ID: "C-SILU-12-11"
+- `AV-15-3_xyz123.jpg` → YouTuber: "AV", Base ID: "AV-15-3"
+
+### YouTuber Mapping
+The `sheet_mapper.py` file contains mappings from short names to full sheet names:
+```python
+mapper = {
+    "C-SILU": "Clash SILU",
+    "Michael329": "Michael329", 
+    "AV": "Aco Vio",
+    "HTC": "Hooked To Clash"
+}
+```
+
+### API Workflow
+1. **Parse Filename**: Extract YouTuber name and base ID
+2. **Map to Sheet**: Use mapper to get Google Sheets tab name
+3. **API Call**: Fetch data from specific sheet range (columns A:D)
+4. **Search**: Find row where column A matches the base ID
+5. **Return**: YouTube link from column D
+
+### Environment Setup
+Requires `SHEETS_API_KEY` environment variable with Google Sheets API key.
 
 ## Output Files
 
@@ -111,3 +157,4 @@ Similarity Analysis → Closest Match → Result Generation
 - `data/output/output_boxes_only.jpg`: Annotated input image
 - `data/output/closest_match_*.jpg`: Best matching training image
 - `data/output/closest_match_*.txt`: Best matching training labels
+- **YouTube Tutorial Link**: Retrieved via Google Sheets API for matched base

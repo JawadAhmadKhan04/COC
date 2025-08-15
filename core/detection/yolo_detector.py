@@ -11,12 +11,19 @@ class YOLODetector:
     
     def __init__(self, model_path: str = "models/yolo/best.pt"):
         """Initialize YOLO detector with model path."""
-        self.model_path = model_path
+        # Convert relative path to absolute path based on the project root
+        if not os.path.isabs(model_path):
+            # Get the project root directory (assuming this file is in core/detection/)
+            current_dir = os.path.dirname(os.path.abspath(__file__))
+            project_root = os.path.dirname(os.path.dirname(current_dir))
+            self.model_path = os.path.join(project_root, model_path)
+        else:
+            self.model_path = model_path
         self.model = None
         self._load_model()
     
     def _load_model(self) -> None:
-        """Load the YOLO model."""
+        """Load the YOLO model."""        
         if not os.path.exists(self.model_path):
             raise FileNotFoundError(f"Model file not found: {self.model_path}")
         

@@ -10,7 +10,10 @@ This system uses computer vision and machine learning to analyze Clash of Clans 
 
 ```
 COC/
-├── core/                    # Core business logic and algorithms
+├── apis/                   # External API integrations
+│   ├── google_sheets.py    # Google Sheets API integration
+│   └── sheet_mapper.py     # YouTuber name to sheet mapping
+├── core/                   # Core business logic and algorithms
 │   ├── detection/          # YOLO detection and coordinate extraction
 │   │   ├── bounded_boxes.py    # Coordinate extraction logic
 │   │   └── yolo_detector.py    # YOLO model wrapper
@@ -42,6 +45,7 @@ COC/
 - **🎯 YOLO Object Detection**: Detect and classify objects in Clash of Clans screenshots
 - **📐 Coordinate Analysis**: Extract relative positions based on Town Hall location (class 11)
 - **🔍 Similarity Matching**: Find closest matching layouts using Hungarian algorithm and Procrustes analysis
+- **🔗 Google Sheets Integration**: Fetch YouTube links for matched base layouts from organized spreadsheets
 - **🧩 Modular Architecture**: Clean separation of concerns with reusable components
 - **📊 Comprehensive Output**: Annotated images, coordinate data, and matching results
 
@@ -64,6 +68,19 @@ pip install -e .
 # or using uv
 uv pip install -e .
 ```
+
+3. Set up environment variables for Google Sheets API:
+```bash
+# Create a .env file in the project root
+echo "SHEETS_API_KEY=your_google_sheets_api_key_here" > .env
+```
+
+**Note**: To get a Google Sheets API key:
+1. Go to [Google Cloud Console](https://console.cloud.google.com/)
+2. Create a new project or select an existing one
+3. Enable the Google Sheets API
+4. Create credentials (API Key)
+5. Add the API key to your `.env` file
 
 ## 📖 Usage
 
@@ -99,7 +116,13 @@ results, error = detector.detect("data/input/test.jpg")
 if not error:
     coords, success, error = get_bounded_boxes(results, "test.png", image)
     if success:
-        disparity, filename = processor.find_closest_match(coords)
+        # Get top 3 closest matches
+        top_matches = processor.find_closest_match(coords, k=3)
+        
+        for i, (disparity, filename, youtube_link) in enumerate(top_matches, 1):
+            print(f"Match #{i}: {filename}")
+            print(f"  Disparity: {disparity:.6f}")
+            print(f"  YouTube: {youtube_link if youtube_link else 'Not available'}")
 ```
 
 ## 🔄 Workflow Overview
@@ -110,11 +133,13 @@ if not error:
 4. **Similarity Analysis**: Compare against training database using:
    - Hungarian algorithm for optimal point matching
    - Procrustes analysis for shape similarity
-5. **Output**: Results saved to `data/output/`:
+5. **Top-K Matching**: Return the K most similar base layouts (configurable)
+6. **Output**: Results saved to `data/output/`:
    - `output_analysis.json`: Detection results and coordinates
    - `output_boxes_only.jpg`: Annotated image with bounding boxes
-   - `closest_match_*.jpg`: Best matching training image
-   - `closest_match_*.txt`: Best matching training labels
+   - `match_1_*.jpg`, `match_2_*.jpg`, etc.: Top K matching training images
+   - `match_1_*.txt`, `match_2_*.txt`, etc.: Top K matching training labels
+   - **YouTube Tutorial Links**: Displayed in console for each match
 
 ## 🧠 Key Algorithms
 
@@ -126,6 +151,11 @@ if not error:
 - **Hungarian Algorithm**: Optimal bipartite matching between point sets
 - **Procrustes Analysis**: Shape similarity comparison after optimal alignment
 - **Similarity Scoring**: Exponential decay function for disparity-to-similarity conversion
+
+### API Integration
+- **Google Sheets API**: Retrieve YouTube tutorial links for matched base layouts
+- **Filename Parsing**: Extract YouTuber names and base IDs from training filenames
+- **Sheet Mapping**: Map YouTuber names to corresponding Google Sheets tabs
 
 ## 📊 Output Format
 
@@ -169,6 +199,8 @@ if not error:
 - **SciPy**: Scientific computing (Hungarian algorithm, Procrustes analysis)
 - **Pandas**: Data manipulation
 - **OpenPyXL**: Excel file support
+- **Requests**: HTTP client for API calls
+- **Python-dotenv**: Environment variable management
 
 ## 📚 Documentation
 

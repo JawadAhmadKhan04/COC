@@ -14,6 +14,7 @@ import os
 import sys
 import json
 
+
 # Add the parent directory to sys.path to import core modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,8 +25,12 @@ from core.analysis import CoordinateProcessor
 def main():
     """Main workflow function."""
     
+    # Configuration
+    K_TOP_MATCHES = 3  # Number of top matches to return
+    
     # 1. Initialize components
     print("=== COC Detection and Analysis Workflow ===")
+    print(f"Configured to return top {K_TOP_MATCHES} matches")
     
     # Initialize YOLO detector
     try:
@@ -42,7 +47,11 @@ def main():
         return
     
     # 2. Process input image
-    image_path = "data/input/sample.jpg"
+    # Convert to absolute path
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(script_dir)
+    image_path = os.path.join(project_root, "data/input/sample.jpg")
+    
     print(f"\nProcessing image: {image_path}")
     
     if not os.path.exists(image_path):
@@ -74,24 +83,30 @@ def main():
     
     print(f"Successfully extracted coordinates for {len(coords_match_img)} object types")
     
-    # 4. Find closest match
-    print("\nFinding closest match from training data...")
-    closest_disparity, closest_filename = processor.find_closest_match(coords_match_img)
+    # 4. Find top K closest matches
+    print(f"\nFinding top {K_TOP_MATCHES} closest matches from training data...")
+    top_matches = processor.find_closest_match(coords_match_img, k=K_TOP_MATCHES)
     
-    print("=" * 50)
-    print(f"Closest match disparity: {closest_disparity}")
-    print(f"Closest match filename: {closest_filename}")
+    print("=" * 60)
+    print(f"🏆 TOP {len(top_matches)} MATCHES:")
+    print("=" * 60)
+    
+    for i, (disparity, filename, youtube_link) in enumerate(top_matches, 1):
+        print(f"\n#{i}. Match:")
+        print(f"   📁 Filename: {filename}")
+        print(f"   📊 Disparity: {disparity:.6f}")
+        print(f"   🎥 YouTube: {youtube_link if youtube_link else 'Not available'}")
     
     # 5. Copy results
-    if closest_filename:
-        print("\nCopying closest match files to output...")
-        success = processor.copy_closest_match_image(closest_filename, "data/output")
+    if top_matches:
+        print(f"\nCopying top {len(top_matches)} match files to output...")
+        success = processor.copy_closest_match_images(top_matches, "data/output")
         if success:
-            print("Successfully copied closest match files!")
+            print("✅ Successfully copied match files!")
         else:
-            print("Failed to copy closest match files")
+            print("❌ Failed to copy match files")
     else:
-        print("No closest match found to copy")
+        print("No matches found to copy")
     
     print("\n=== Workflow Complete ===")
 

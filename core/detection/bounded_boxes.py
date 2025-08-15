@@ -79,8 +79,16 @@ def get_bounded_boxes(results, image_name, image):
         # Print JSON output
         # print(json.dumps(json_output, indent=2))
         
-        # Optionally save to file
-        with open("data/output/output_analysis.json", "w") as f:
+        # Optionally save to file - use absolute path
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        project_root = os.path.dirname(os.path.dirname(current_dir))
+        output_dir = os.path.join(project_root, "data/output")
+        
+        # Create output directory if it doesn't exist
+        os.makedirs(output_dir, exist_ok=True)
+        
+        output_file = os.path.join(output_dir, "output_analysis.json")
+        with open(output_file, "w") as f:
             json.dump(json_output, f, indent=2)
 
         for cls_id, x_c, y_c, w, h, conf in detections:
@@ -98,8 +106,16 @@ def get_bounded_boxes(results, image_name, image):
             # print(f"{cls_id} {x_c:.7f} {y_c:.7f} {w:.7f} {h:.7f} {conf:.7f}")
 
 
-    # Save image
-    cv2.imwrite("data/output/output_boxes_only.jpg", image)
+    # Save image - use absolute path
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    project_root = os.path.dirname(os.path.dirname(current_dir))
+    output_dir = os.path.join(project_root, "data/output")
+    
+    # Create output directory if it doesn't exist
+    os.makedirs(output_dir, exist_ok=True)
+    
+    output_image = os.path.join(output_dir, "output_boxes_only.jpg")
+    cv2.imwrite(output_image, image)
     # print("Saved: output/output_boxes_only.jpg")
     # print("Saved: output/output_analysis.json")
     return coordinate_results, True, error
