@@ -24,6 +24,7 @@ COC/
 ├── data/                   # All data-related files
 │   ├── input/              # Input images for analysis
 │   ├── output/             # Analysis results and outputs
+│   ├── test_upload/        # Web API uploaded images
 │   ├── train/              # Training data (images and labels)
 │   │   ├── images/         # Training images
 │   │   └── labels/         # YOLO format label files
@@ -37,6 +38,8 @@ COC/
 │   └── process_labels.py   # Label preprocessing
 ├── docs/                   # Documentation
 │   └── WORKFLOW.md         # Detailed workflow documentation
+├── app.py                  # Flask web API server
+├── test_upload.html        # Web interface for image uploads
 └── tests/                  # Test files (future)
 ```
 
@@ -45,6 +48,8 @@ COC/
 - **🎯 YOLO Object Detection**: Detect and classify objects in Clash of Clans screenshots
 - **📐 Coordinate Analysis**: Extract relative positions based on Town Hall location (class 11)
 - **🔍 Similarity Matching**: Find closest matching layouts using Hungarian algorithm and Procrustes analysis
+- **🌐 Flask Web API**: RESTful API for image upload and analysis with web interface
+- **🖼️ Web Interface**: Beautiful HTML interface for drag-and-drop image uploads
 - **🔗 Google Sheets Integration**: Fetch YouTube links for matched base layouts from organized spreadsheets
 - **🧩 Modular Architecture**: Clean separation of concerns with reusable components
 - **📊 Comprehensive Output**: Annotated images, coordinate data, and matching results
@@ -69,6 +74,15 @@ pip install -e .
 uv pip install -e .
 ```
 
+3. Install additional Flask dependencies:
+```bash
+# Using uv (recommended)
+uv add flask flask-cors
+
+# Or using pip
+pip install flask flask-cors
+```
+
 3. Set up environment variables for Google Sheets API:
 ```bash
 # Create a .env file in the project root
@@ -90,7 +104,48 @@ python scripts/process_labels.py
 ```
 This processes all training label files and generates the coordinate analysis database at `data/analysis/coordinate_analysis.json`.
 
-### 2. Run Main Analysis
+### 2. Web API (Recommended)
+
+#### Start the Flask Server
+```bash
+python app.py
+```
+
+The server will start at `http://localhost:5000`
+
+#### Use the Web Interface
+1. **Open your browser** and go to `http://localhost:5000/match_base`
+2. **Upload an image** using the drag-and-drop interface
+3. **View results** with YouTube links displayed directly in the browser
+
+#### API Endpoints
+- **GET** `/` - API information and available endpoints
+- **GET** `/match_base` - Web upload interface
+- **POST** `/match_base` - Upload image for analysis
+
+#### Example API Usage
+```bash
+# Upload image via curl
+curl -X POST -F "image=@your_coc_base.jpg" http://localhost:5000/match_base
+```
+
+#### JavaScript Frontend Integration
+```javascript
+const formData = new FormData();
+formData.append('image', fileInput.files[0]);
+
+fetch('/match_base', {
+    method: 'POST',
+    body: formData
+})
+.then(response => response.json())
+.then(data => {
+    console.log('Results:', data.results);
+    // data.results contains array of [disparity, filename, youtube_link]
+});
+```
+
+### 3. Command Line Analysis
 ```bash
 python scripts/main.py
 ```
@@ -102,7 +157,7 @@ This runs the complete workflow:
 4. Finds closest match from training data
 5. Generates results in `data/output/`
 
-### 3. Using as a Package
+### 4. Using as a Package
 ```python
 from core.detection import YOLODetector
 from core.analysis import CoordinateProcessor
@@ -127,6 +182,19 @@ if not error:
 
 ## 🔄 Workflow Overview
 
+### Web API Workflow
+1. **Upload**: Image uploaded via web interface or API call
+2. **Processing**: Flask server receives and validates image
+3. **Detection**: YOLO model detects objects (buildings, defenses, etc.)
+4. **Coordinate Extraction**: Calculate relative positions from Town Hall
+5. **Similarity Analysis**: Compare against training database using:
+   - Hungarian algorithm for optimal point matching
+   - Procrustes analysis for shape similarity
+6. **Top-K Matching**: Return the K most similar base layouts (configurable)
+7. **Response**: JSON response with results and YouTube links
+8. **Display**: Web interface shows results with clickable YouTube links
+
+### Command Line Workflow
 1. **Input**: Screenshot image placed in `data/input/`
 2. **Detection**: YOLO model detects objects (buildings, defenses, etc.)
 3. **Coordinate Extraction**: Calculate relative positions from Town Hall
@@ -201,6 +269,8 @@ if not error:
 - **OpenPyXL**: Excel file support
 - **Requests**: HTTP client for API calls
 - **Python-dotenv**: Environment variable management
+- **Flask**: Web framework for API server
+- **Flask-CORS**: Cross-Origin Resource Sharing support
 
 ## 📚 Documentation
 

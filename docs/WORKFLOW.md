@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document describes the complete workflow for the COC (Clash of Clans) detection and analysis system in the monorepo structure.
+This document describes the complete workflow for the COC (Clash of Clans) detection and analysis system in the monorepo structure. The system supports both web API and command-line interfaces for maximum flexibility.
 
 ## Workflow Steps
 
@@ -13,25 +13,74 @@ This document describes the complete workflow for the COC (Clash of Clans) detec
 - Extracts coordinate information relative to Town Hall (class ID 11)
 - Generates `data/analysis/coordinate_analysis.json` for matching
 
-### 2. Main Detection and Analysis
+### 2A. Web API Workflow (Recommended)
+**Flask App**: `app.py`
+
+#### Step 2A.1: Start Flask Server
+```bash
+python app.py
+```
+Server starts at `http://localhost:5000` with CORS enabled for frontend integration.
+
+#### Step 2A.2: Web Interface Access
+- **GET** `http://localhost:5000/match_base` - Serves HTML upload interface
+- **POST** `http://localhost:5000/match_base` - Processes image uploads
+
+#### Step 2A.3: Image Upload Processing
+1. **File Validation**: Checks file format (jpg, png, bmp, tiff, webp, gif)
+2. **Size Validation**: Ensures file size ≤ 16MB
+3. **Format Conversion**: Converts Flask file object to OpenCV image array
+   ```python
+   file_data = file.read()
+   nparr = np.frombuffer(file_data, np.uint8)
+   image = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+   ```
+4. **Processing**: Calls `main(image)` function with OpenCV array
+
+#### Step 2A.4: API Response Format
+```json
+{
+  "message": "Image processed successfully",
+  "status": "success",
+  "file_info": {
+    "original_filename": "base.jpg",
+    "upload_time": "2024-01-18T22:33:28"
+  },
+  "results": [
+    [0.123456, "match1.jpg", "https://youtube.com/watch?v=xyz"],
+    [0.234567, "match2.jpg", "https://youtube.com/watch?v=abc"],
+    [0.345678, "match3.jpg", null]
+  ],
+  "next_steps": "COC base analysis completed"
+}
+```
+
+#### Step 2A.5: Frontend Display
+- **Match Cards**: Each result displayed in styled cards
+- **Ranking**: Numbered badges (1, 2, 3, etc.)
+- **Disparity Scores**: Visual similarity metrics
+- **YouTube Links**: Clickable buttons opening in new tabs
+- **Error Handling**: User-friendly error messages
+
+### 2B. Command Line Workflow
 **Script**: `scripts/main.py`
 
-#### Step 2.1: Initialize Components
+#### Step 2B.1: Initialize Components
 - **YOLODetector**: Loads the trained model from `models/yolo/best.pt`
 - **CoordinateProcessor**: Loads analysis data from `data/analysis/coordinate_analysis.json`
 
-#### Step 2.2: Image Processing
+#### Step 2B.2: Image Processing
 - Loads input image from `data/input/test.jpg`
 - Runs YOLO detection using `YOLODetector.detect_from_array()`
 
-#### Step 2.3: Coordinate Extraction
+#### Step 2B.3: Coordinate Extraction
 - Uses `core.detection.get_bounded_boxes()` to:
   - Extract bounding boxes and class IDs
   - Calculate relative coordinates from Town Hall (class 11)
   - Generate annotated output image
   - Save detection results to JSON
 
-#### Step 2.4: Top-K Similarity Matching
+#### Step 2B.4: Top-K Similarity Matching
 - Uses `CoordinateProcessor.find_closest_match(coords, k=K)` to:
   - Convert coordinates to point lists
   - Apply Hungarian algorithm for optimal matching
@@ -39,7 +88,7 @@ This document describes the complete workflow for the COC (Clash of Clans) detec
   - Find the top K closest matching training examples
   - Return sorted list of matches with YouTube links
 
-#### Step 2.5: Result Generation
+#### Step 2B.5: Result Generation
 - Copies top K matching image and label files to `data/output/`
 - Files are named `match_1_*`, `match_2_*`, etc. (ranked by similarity)
 - Saves analysis results and annotated images
@@ -47,6 +96,26 @@ This document describes the complete workflow for the COC (Clash of Clans) detec
 
 ## Function Call Chain
 
+### Web API Call Chain
+```
+app.py::match_base() [POST]
+├── Flask file validation and conversion
+├── cv2.imdecode() [convert to OpenCV array]
+├── scripts.main::main(image)
+│   ├── core.detection.YOLODetector.__init__()
+│   ├── core.analysis.CoordinateProcessor.__init__()
+│   ├── apis.google_sheets.GoogleSheets.__init__()
+│   ├── YOLODetector.detect_from_array()
+│   ├── core.detection.get_bounded_boxes()
+│   ├── CoordinateProcessor.find_closest_match(coords, k=K)
+│   │   ├── core.analysis.dict_to_point_list()
+│   │   ├── core.analysis.match_defenses()
+│   │   └── core.analysis.compute_procrustes_similarity()
+│   └── CoordinateProcessor.copy_closest_match_images(matches)
+└── Flask JSON response with results
+```
+
+### Command Line Call Chain
 ```
 scripts/main.py::main()
 ├── core.detection.YOLODetector.__init__()
@@ -83,8 +152,13 @@ scripts/main.py::main()
 - **`scripts/main.py`**: Main workflow orchestrator
 - **`scripts/process_labels.py`**: Training data preprocessor
 
+### Web Application
+- **`app.py`**: Flask web server and API endpoints
+- **`test_upload.html`**: Web interface for image uploads
+
 ### Data Organization
-- **`data/input/`**: Input images for analysis
+- **`data/input/`**: Input images for analysis (command line)
+- **`data/test_upload/`**: Uploaded images from web API
 - **`data/output/`**: Analysis results and annotated images
 - **`data/train/`**: Training images and labels
 - **`data/analysis/`**: Processed analysis data
@@ -116,6 +190,14 @@ scripts/main.py::main()
 
 ## Data Flow
 
+### Web API Data Flow
+```
+Web Upload → Flask Validation → OpenCV Conversion → YOLO Detection → 
+Coordinate Extraction → Similarity Analysis → Closest Match → 
+YouTube Link Retrieval → JSON Response → Frontend Display
+```
+
+### Command Line Data Flow
 ```
 Input Image → YOLO Detection → Coordinate Extraction → 
 Similarity Analysis → Closest Match → YouTube Link Retrieval → Result Generation
@@ -151,10 +233,60 @@ mapper = {
 ### Environment Setup
 Requires `SHEETS_API_KEY` environment variable with Google Sheets API key.
 
+## Quick Start Guide
+
+### For Web Interface Users
+1. **Start server**: `python app.py`
+2. **Open browser**: Go to `http://localhost:5000/match_base`
+3. **Upload image**: Drag and drop or select COC base screenshot
+4. **View results**: See matches with YouTube links
+
+### For Developers
+1. **API endpoint**: `POST /match_base` with `multipart/form-data`
+2. **Response format**: JSON with results array
+3. **Integration**: Use fetch API or curl for testing
+4. **CORS**: Enabled for cross-origin requests
+
 ## Output Files
 
+### Web API Output
+- **JSON Response**: Real-time results with YouTube links
+- **Frontend Display**: Interactive cards with clickable links
+- **No File Storage**: Results returned directly to client
+
+### Command Line Output
 - `data/output/output_analysis.json`: Detection results and coordinates
 - `data/output/output_boxes_only.jpg`: Annotated input image
 - `data/output/closest_match_*.jpg`: Best matching training image
 - `data/output/closest_match_*.txt`: Best matching training labels
 - **YouTube Tutorial Link**: Retrieved via Google Sheets API for matched base
+
+## Web API Configuration
+
+### Flask Settings
+```python
+app.config['DEBUG'] = True
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max
+app.config['UPLOAD_FOLDER'] = 'data/test_upload'
+```
+
+### Supported Image Formats
+- **JPG/JPEG** ✓
+- **PNG** ✓
+- **BMP** ✓
+- **TIFF** ✓
+- **WEBP** ✓
+- **GIF** ✓
+
+### CORS Configuration
+Enabled for all origins to support frontend integration:
+```python
+from flask_cors import CORS
+CORS(app)
+```
+
+### Error Handling
+- **File validation errors**: 400 Bad Request
+- **Processing errors**: 500 Internal Server Error
+- **Missing files**: 404 Not Found
+- **User-friendly messages**: Detailed error descriptions

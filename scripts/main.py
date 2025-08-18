@@ -22,7 +22,7 @@ from core.detection import get_bounded_boxes, YOLODetector
 from core.analysis import CoordinateProcessor
 
 
-def main():
+def main(image):
     """Main workflow function."""
     
     # Configuration
@@ -50,21 +50,21 @@ def main():
     # Convert to absolute path
     script_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(script_dir)
-    image_path = os.path.join(project_root, "data/input/sample.jpg")
+    # image_path = os.path.join(project_root, "data/input/sample.jpg")
     
-    print(f"\nProcessing image: {image_path}")
+    # print(f"\nProcessing image: {image_path}")
     
-    if not os.path.exists(image_path):
-        print(f"Image file not found: {image_path}")
-        return
+    # if not os.path.exists(image_path):
+    #     print(f"Image file not found: {image_path}")
+    #     return
     
     # Load image
-    image = cv2.imread(image_path)
-    if image is None:
-        print(f"Failed to load image: {image_path}")
-        return
+    # image = cv2.imread(image_path)
+    # if image is None:
+    #     print(f"Failed to load image: {image_path}")
+    #     return
     
-    image_name = os.path.basename(image_path).replace('.jpg', '.png')
+    # image_name = os.path.basename(image_path).replace('.jpg', '.png')
     
     # 3. Run detection and extract coordinates
     print("\nRunning YOLO detection...")
@@ -75,7 +75,7 @@ def main():
         return
     
     # Extract coordinates using the bounded_boxes function
-    coords_match_img, success, error = get_bounded_boxes(results, image_name, image)
+    coords_match_img, success, error = get_bounded_boxes(results, "sample", image)
     
     if not success:
         print(f"Coordinate extraction failed: {error}")
@@ -102,14 +102,16 @@ def main():
         print(f"\nCopying top {len(top_matches)} match files to output...")
         success = processor.copy_closest_match_images(top_matches, "data/output")
         if success:
+            return top_matches
             print("✅ Successfully copied match files!")
         else:
             print("❌ Failed to copy match files")
+            return None
     else:
         print("No matches found to copy")
     
     print("\n=== Workflow Complete ===")
 
 
-if __name__ == "__main__":
-    main()
+# if __name__ == "__main__":
+#     main()

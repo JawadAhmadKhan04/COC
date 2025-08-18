@@ -14,6 +14,8 @@ extras/
 
 # Dataset
 data/train/
+data/test_upload/
+data/output/
 
 # env
 apis/.env
